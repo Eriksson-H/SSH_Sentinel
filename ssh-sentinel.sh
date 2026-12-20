@@ -84,7 +84,7 @@ analyze_logfile() {
     # Extract and count valid source IPv4 addresses
     if ! results=$(awk '
         NF >= 10 &&
-        /sshd(-session)?\[[0-9]+\]: Failed password for / &&
+        /(^|[[:space:]])sshd(-session)?\[[0-9]+\]: Failed password for / &&
         $(NF-4) == "from" &&
         $(NF-2) == "port" &&
         $NF == "ssh2" {
