@@ -21,7 +21,31 @@ show_help() {
     echo ""
 }
 
+# Check operating system
+check_os() {
+    if [[ "$(uname -s)" != "Linux" ]]; then
+        echo "Error: This script requires Linux." >&2
+        exit 1
+    fi
+}
+
+# Check required dependencies
+check_dependencies() {
+    local cmd
+
+    for cmd in uname awk sort uniq; do
+        if ! command -v "$cmd" > /dev/null 2>&1; then
+            echo "Error: Required command '$cmd' is missing." >&2
+            exit 1
+        fi
+    done
+}
+
 # Main
+
+# Verify execution environment
+check_dependencies
+check_os
 
 # Check number of arguments
 if [[ $# -ne 1 ]]; then
