@@ -1,1 +1,21 @@
+# Authentication logs
+*.log
+*.log.*
+
+# Allow synthetic test logs
+!tests/test-auth.log
+
+# Generated reports
 *.txt
+*.csv
+reports/
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+*~
