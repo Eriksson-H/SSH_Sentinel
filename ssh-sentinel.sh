@@ -9,6 +9,9 @@
 SCRIPT_NAME="SSH Sentinel"
 VERSION="0.1.0"
 
+# Temporary variable for negative pipeline testing
+TEST_VARIABLE="Pipeline validation"
+
 # Display help information
 show_help() {
     echo "$SCRIPT_NAME v$VERSION"
