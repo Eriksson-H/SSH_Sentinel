@@ -68,27 +68,64 @@ When working with Bash scripts:
 
 ## Agent Skills
 
-Two reusable agent skills are planned:
+The repository contains two reusable Agent Skills
+for security review and test verification.
+
+Both skills must be applied before creating a pull request.
+Checks that are not relevant to the proposed changes
+must be marked as N/A with an explanation.
 
 ### Security Review
 
-Location: skills/security-review/SKILL.md
+Location: [Security Review](skills/security-review/SKILL.md)
 
 Purpose:
+
 - Identify potential security issues.
 - Review input validation and error handling.
 - Check for unsafe Bash practices.
 - Verify compliance with security guidelines.
+- Identify sensitive information in proposed changes.
 
 ### Test Verification
 
-Location: skills/test-verification/SKILL.md
+Location: [Test Verification](skills/test-verification/SKILL.md)
 
 Purpose:
+
 - Verify script functionality.
 - Test expected and unexpected input.
 - Validate exit codes and output.
 - Compare results with acceptance criteria.
+- Verify documentation and configuration changes.
+
+### Skill Execution Workflow
+
+Before creating a pull request, the AI agent must:
+
+1. Read AGENTS.md and VISION.md.
+2. Review the relevant GitHub issue.
+3. Identify the proposed changes.
+4. Read and apply the Security Review skill.
+5. Read and apply the Test Verification skill.
+6. Report findings and verification results.
+7. Identify failed, incomplete or inapplicable checks.
+8. Submit the results for human review.
+
+### Pull Request Documentation
+
+Each pull request must document:
+
+- Which Agent Skills were applied.
+- What checks were performed.
+- Expected and actual results.
+- Security findings, if any.
+- Failed or incomplete checks.
+- How the developer verified the results.
+- How AI assistance was used.
+
+AI agents must never report successful verification
+without supporting evidence.
 
 ## Human-in-the-Loop
 
