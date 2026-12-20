@@ -41,6 +41,29 @@ check_dependencies() {
     done
 }
 
+# Validate log file
+validate_logfile() {
+    local logfile="$1"
+
+    # Check if file exists
+    if [[ ! -f "$logfile" ]]; then
+        echo "Error: Log file not found or not a regular file." >&2
+        exit 1
+    fi
+
+    # Check read permissions
+    if [[ ! -r "$logfile" ]]; then
+        echo "Error: Log file is not readable." >&2
+        exit 1
+    fi
+
+    # Check if file is empty
+    if [[ ! -s "$logfile" ]]; then
+        echo "Error: Log file is empty." >&2
+        exit 1
+    fi
+}
+
 # Main
 
 # Verify execution environment
@@ -64,9 +87,13 @@ case "$1" in
         echo "$SCRIPT_NAME v$VERSION"
         exit 0
         ;;
-    *)
-        echo "Error: Unknown argument: $1" >&2
+    -*)
+        echo "Error: Unknown option: $1" >&2
         echo "Use --help for usage information." >&2
         exit 2
+        ;;
+    *)
+        validate_logfile "$1"
+        echo "Log file validated successfully."
         ;;
 esac
