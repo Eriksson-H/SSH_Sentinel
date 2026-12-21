@@ -23,14 +23,24 @@ show_help() {
     echo "  ./ssh-sentinel.sh <logfile>"
     echo "  ./ssh-sentinel.sh --help"
     echo "  ./ssh-sentinel.sh --version"
+	echo "  ./ssh-sentinel.sh --examples"
     echo ""
     echo "Options:"
     echo "  --help       Display help information"
     echo "  --version    Display script version"
+	echo "  --examples   Display usage examples"
     echo ""
     echo "Example:"
     echo "  ./ssh-sentinel.sh tests/test-auth.log"
     echo ""
+}
+
+# Display usage examples without running them
+show_examples() {
+    echo "Usage examples:"
+    echo "  ./ssh-sentinel.sh tests/test-auth.log"
+    echo "  ./ssh-sentinel.sh --help"
+    echo "  ./ssh-sentinel.sh --version"
 }
 
 # Check operating system
@@ -143,6 +153,10 @@ case "$1" in
         ;;
     --version)
         echo "$SCRIPT_NAME v$VERSION"
+        exit 0
+        ;;
+	--examples)
+        show_examples
         exit 0
         ;;
     -*)
