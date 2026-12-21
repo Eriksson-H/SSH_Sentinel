@@ -35,7 +35,7 @@ security investigations.
 - Verify operating system and required dependencies.
 - Provide error messages and meaningful exit codes.
 - Display analysis results in the terminal.
-- Support help and version options.
+- Support help, version and examples options.
 
 ## Planned Features
 
@@ -56,7 +56,7 @@ flowchart TD
     F -->|No| G[Display usage error]
     G --> H([Exit 2])
     F -->|Yes| I{Argument type}
-    I -->|Help or version| J[Display information]
+    I -->|Help, version or examples| J[Display information]
     J --> K([Exit 0])
     I -->|Unknown option| G
     I -->|File path| L[Validate log file]
@@ -132,7 +132,11 @@ Display the current version.
 ```bash
 ./ssh-sentinel.sh --version
 ```
+Display usage examples.
 
+```bash
+./ssh-sentinel.sh --examples
+```
 ## Command-Line Arguments
 
 The script accepts exactly one argument.
@@ -142,6 +146,7 @@ The script accepts exactly one argument.
 | `<logfile>` | Path to an SSH authentication log |
 | `--help` | Display usage instructions |
 | `--version` | Display the script version |
+| `--examples` | Display usage examples without running them |
 
 ## Example Output
 
