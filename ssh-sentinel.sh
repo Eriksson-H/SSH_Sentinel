@@ -13,14 +13,45 @@ SCRIPT_NAME="SSH Sentinel"
 VERSION="0.2.0"
 DEFAULT_THRESHOLD=10
 
+# Style each stream only when it is connected to a terminal.
+cyan='' red='' yellow='' reset='' error_reset=''
+if [[ -z "${NO_COLOR:-}" && "${TERM:-dumb}" != dumb ]]; then
+    if [[ -t 1 ]]; then
+        cyan=$'\033[1;36m'
+        red=$'\033[1;31m'
+        reset=$'\033[0m'
+    fi
+    if [[ -t 2 ]]; then
+        yellow=$'\033[1;33m'
+        error_reset=$'\033[0m'
+    fi
+fi
+
+show_banner() {
+    if [[ -n "$cyan" ]]; then
+        printf '%s[ %s ] ------------------------------ v%s%s\n' \
+            "$cyan" "$SCRIPT_NAME" "$VERSION" "$reset"
+    else
+        printf '%s v%s\n' "$SCRIPT_NAME" "$VERSION"
+    fi
+}
+
+heading() {
+    printf '%s%s%s\n' "$cyan" "$1" "$reset"
+}
+
+show_error() {
+    printf '%sError: %s%s\n' "$yellow" "$1" "$error_reset" >&2
+}
+
 # Display help information
 show_help() {
-    echo "$SCRIPT_NAME v$VERSION"
+    show_banner
     echo ""
     echo "Analyze failed SSH password attempts in a log file."
     echo "Only IPv4 addresses are currently supported."
     echo ""
-    echo "Usage:"
+    heading "Usage:"
     echo "  ./ssh-sentinel.sh <logfile> [threshold]"
     echo "  ./ssh-sentinel.sh --help"
     echo "  ./ssh-sentinel.sh --version"
@@ -29,19 +60,19 @@ show_help() {
     echo "Flag IPv4 addresses with at least this many failures in the whole file."
     echo "Threshold: 1 to 999999999, no leading zeros (default: $DEFAULT_THRESHOLD)."
     echo ""
-    echo "Options:"
+    heading "Options:"
     echo "  --help       Display help information"
     echo "  --version    Display script version"
     echo "  --examples   Display usage examples"
     echo ""
-    echo "Example:"
+    heading "Example:"
     echo "  ./ssh-sentinel.sh tests/test-auth.log"
     echo ""
 }
 
 # Display usage examples without running them
 show_examples() {
-    echo "Usage examples:"
+    heading "Usage examples:"
     echo "  ./ssh-sentinel.sh tests/test-auth.log 5"
     echo "  ./ssh-sentinel.sh tests/test-auth.log"
     echo "  ./ssh-sentinel.sh --help"
@@ -51,7 +82,7 @@ show_examples() {
 # Check operating system
 check_os() {
     if [[ "$(uname -s)" != "Linux" ]]; then
-        echo "Error: This script requires Linux." >&2
+        show_error "This script requires Linux."
         exit 1
     fi
 }
@@ -62,7 +93,7 @@ check_dependencies() {
 
     for cmd in uname awk sort uniq; do
         if ! command -v "$cmd" > /dev/null 2>&1; then
-            echo "Error: Required command '$cmd' is missing." >&2
+            show_error "Required command '$cmd' is missing."
             exit 1
         fi
     done
@@ -74,19 +105,19 @@ validate_logfile() {
 
     # Check if file exists
     if [[ ! -f "$logfile" ]]; then
-        echo "Error: Log file not found or not a regular file." >&2
+        show_error "Log file not found or not a regular file."
         exit 1
     fi
 
     # Check read permissions
     if [[ ! -r "$logfile" ]]; then
-        echo "Error: Log file is not readable." >&2
+        show_error "Log file is not readable."
         exit 1
     fi
 
     # Check if file is empty
     if [[ ! -s "$logfile" ]]; then
-        echo "Error: Log file is empty." >&2
+        show_error "Log file is empty."
         exit 1
     fi
 }
@@ -94,7 +125,7 @@ validate_logfile() {
 # Accept up to nine decimal digits and reject zero and leading zeros.
 validate_threshold() {
     if [[ ! "$1" =~ ^[1-9][0-9]{0,8}$ ]]; then
-        echo "Error: Threshold must be 1 to 999999999 without leading zeros." >&2
+        show_error "Threshold must be 1 to 999999999 without leading zeros."
         exit 2
     fi
 }
@@ -106,18 +137,27 @@ show_report() {
     local attempts ip status
     local total=0 unique=0 flagged=0
 
-    echo "$SCRIPT_NAME v$VERSION"
-    echo "Failed SSH password attempts by IPv4 address"
+    show_banner
+    if [[ -n "$cyan" ]]; then
+        echo ""
+    fi
+    heading "Failed SSH password attempts by IPv4 address"
     if [[ -z "$results" ]]; then
         echo "No matching failed SSH password attempts found."
     else
-        printf '%-10s %-16s %s\n' "Attempts" "IPv4 address" "Status"
+        if [[ -n "$cyan" ]]; then
+            echo ""
+        fi
+        printf '%s%-10s %-16s %s%s\n' "$cyan" "Attempts" "IPv4 address" "Status" "$reset"
+        if [[ -n "$cyan" ]]; then
+            printf '%s\n' '------------------------------------------------------'
+        fi
         while read -r attempts ip; do
             total=$((total + attempts))
             unique=$((unique + 1))
 
             if (( attempts >= threshold )); then
-                status="[WARNING]"
+                status="${red}[WARNING]${reset}"
                 flagged=$((flagged + 1))
             else
                 status="Below threshold"
@@ -127,14 +167,17 @@ show_report() {
     fi
 
     echo ""
-    echo "Analysis summary"
+    heading "Analysis summary"
     echo "Failed attempts: $total"
     echo "Unique IPv4 addresses: $unique"
     echo "Threshold: $threshold"
     echo "Flagged IPv4 addresses: $flagged"
 
     if (( flagged > 0 )); then
-        echo "[WARNING] Possible SSH brute-force activity. Review the flagged addresses."
+        if [[ -n "$red" ]]; then
+            echo ""
+        fi
+        printf '%s%s%s\n' "$red" "[WARNING] Possible SSH brute-force activity. Review the flagged addresses." "$reset"
     fi
 }
 
@@ -171,7 +214,7 @@ analyze_logfile() {
             print ip
         }
     ' < "$logfile" | sort | uniq -c | sort -nr); then
-        echo "Error: Failed to analyze log file." >&2
+        show_error "Failed to analyze log file."
         exit 1
     fi
 
@@ -186,7 +229,7 @@ check_os
 
 # Check number of arguments
 if [[ $# -eq 0 || $# -gt 2 || ( $1 == -* && $# -ne 1 ) ]]; then
-    echo "Error: Use one option or a log file with an optional threshold." >&2
+    show_error "Use one option or a log file with an optional threshold."
     echo "Use --help for usage information." >&2
     exit 2
 fi
@@ -206,7 +249,7 @@ case "$1" in
         exit 0
         ;;
     -*)
-        echo "Error: Unknown option: $1" >&2
+        show_error "Unknown option: $1"
         echo "Use --help for usage information." >&2
         exit 2
         ;;
