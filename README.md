@@ -47,7 +47,7 @@ flowchart TD
     B -->|No| X([Exit 1])
     B -->|Yes| C{Arguments}
     C -->|Invalid| Y([Exit 2])
-    C -->|One supported option| D[Display information]
+    C -->|"--help, --version or --examples"| D[Display information]
     D --> Z([Exit 0])
     C -->|Log file with optional threshold| E{Readable nonempty file?}
     E -->|No| X
@@ -146,9 +146,19 @@ Use one option alone or supply a log file followed by an optional threshold.
 | `--version` | Display the script version |
 | `--examples` | Display usage examples without running them |
 
+## Terminal output
+
+In a color terminal, headings appear in cyan, warnings in red and
+errors in yellow. The banner and colors are omitted from redirected
+output. To use plain text in the terminal, run the following command.
+
+```bash
+NO_COLOR=1 ./ssh-sentinel.sh tests/test-auth.log 5
+```
+
 ## Example Output
 
-With threshold 5, only 192.0.2.10 is flagged. The three successful
+In plain text with threshold 5, only 192.0.2.10 is flagged. The three successful
 logins in the synthetic log are excluded.
 
 ```text
@@ -169,6 +179,8 @@ Flagged IPv4 addresses: 1
 ```
 
 ## Screenshot
+
+Terminal output demonstrating color-coded results with the default and custom thresholds.
 
 ![SSH Sentinel terminal demonstration](docs/screenshots/ssh-sentinel-mvp.png)
 
