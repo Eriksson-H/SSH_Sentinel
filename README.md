@@ -8,7 +8,7 @@ Business Institute.
 
 > Project status: Functional MVP – Under development
 >
-> Version: 0.1.0
+> Version: 0.2.0
 
 ## Purpose
 
@@ -36,42 +36,28 @@ security investigations.
 - Provide error messages and meaningful exit codes.
 - Display analysis results in the terminal.
 - Support help, version and examples options.
-
-## Planned Features
-
-- Configurable detection thresholds.
-- Identification of potential brute-force attempts.
-- Security warnings.
-- Extended analysis statistics.
+- Flag addresses at or above the configured threshold.
+- Summarize total attempts, unique addresses and flagged addresses.
 
 ## Flowchart
 
 ```mermaid
 flowchart TD
-    A([Start]) --> B[Check dependencies and operating system]
-    B --> C{Environment valid?}
-    C -->|No| D[Display error]
-    D --> E([Exit 1])
-    C -->|Yes| F{Exactly one argument?}
-    F -->|No| G[Display usage error]
-    G --> H([Exit 2])
-    F -->|Yes| I{Argument type}
-    I -->|Help, version or examples| J[Display information]
-    J --> K([Exit 0])
-    I -->|Unknown option| G
-    I -->|File path| L[Validate log file]
-    L --> M{File valid?}
-    M -->|No| D
-    M -->|Yes| N[Filter failed SSH password attempts]
-    N --> O[Extract and validate IPv4 addresses]
-    O --> P[Sort and count attempts]
-    P --> Q{Analysis successful?}
-    Q -->|No| D
-    Q -->|Yes| R{Matching attempts found?}
-    R -->|No| S[Display no matches message]
-    R -->|Yes| T[Display analysis results]
-    S --> K
-    T --> K
+    A[Check dependencies and Linux] --> B{Environment valid?}
+    B -->|No| X([Exit 1])
+    B -->|Yes| C{Arguments}
+    C -->|Invalid| Y([Exit 2])
+    C -->|One supported option| D[Display information]
+    D --> Z([Exit 0])
+    C -->|Log file with optional threshold| E{Readable nonempty file?}
+    E -->|No| X
+    E -->|Yes| F{Valid threshold or default?}
+    F -->|No| Y
+    F -->|Yes| G[Count failed passwords per IPv4 address]
+    G -->|Pipeline error| X
+    G -->|Success| H[Flag counts at or above threshold]
+    H --> I[Show totals and any warnings]
+    I --> Z
 ```
 
 ## System Requirements
@@ -114,6 +100,17 @@ Analyze the included synthetic SSH authentication log.
 ./ssh-sentinel.sh tests/test-auth.log
 ```
 
+To flag addresses with at least five failures, run
+
+```bash
+./ssh-sentinel.sh tests/test-auth.log 5
+```
+
+The default is 10 failed password attempts per IPv4 address across the
+entire file. The threshold must be a positive decimal integer from 1 to
+999999999 without leading zeros. An explicitly empty value is invalid.
+Warnings are printed to stdout and a successful analysis returns 0.
+
 Analyze a local authentication log, provided that the
 current user has read permissions.
 
@@ -139,41 +136,41 @@ Display usage examples.
 ```
 ## Command-Line Arguments
 
-The script accepts exactly one argument.
+Use one option alone or supply a log file followed by an optional threshold.
 
 | Argument | Description |
 |----------|-------------|
 | `<logfile>` | Path to an SSH authentication log |
+| `[threshold]` | Minimum attempts to flag an IPv4 address (default 10) |
 | `--help` | Display usage instructions |
 | `--version` | Display the script version |
 | `--examples` | Display usage examples without running them |
 
 ## Example Output
 
-The included synthetic test log contains 15 authentication
-events, including 12 failed password attempts and three
-successful authentication attempts.
+With threshold 5, only 192.0.2.10 is flagged. The three successful
+logins in the synthetic log are excluded.
 
 ```text
-Failed SSH login attempts by IPv4 address:
+SSH Sentinel v0.2.0
+Failed SSH password attempts by IPv4 address
+Attempts   IPv4 address     Status
+7          192.0.2.10       [WARNING]
+3          192.0.2.20       Below threshold
+1          192.0.2.60       Below threshold
+1          192.0.2.50       Below threshold
 
-      7 192.0.2.10
-      3 192.0.2.20
-      1 192.0.2.60
-      1 192.0.2.50
+Analysis summary
+Failed attempts: 12
+Unique IPv4 addresses: 4
+Threshold: 5
+Flagged IPv4 addresses: 1
+[WARNING] Possible SSH brute-force activity. Review the flagged addresses.
 ```
-
-The first column represents the number of failed password
-attempts. The second column represents the source IPv4
-address.
 
 ## Screenshot
 
-The following screenshot demonstrates the current version
-of SSH Sentinel, including command-line options and analysis
-of the synthetic authentication log.
-
-![SSH Sentinel MVP – Terminal demonstration](docs/screenshots/ssh-sentinel-mvp.png)
+![SSH Sentinel terminal demonstration](docs/screenshots/ssh-sentinel-mvp.png)
 
 ## Supported Log Format
 
@@ -246,8 +243,20 @@ Run the functional test.
 The expected result is 12 failed authentication attempts
 across four unique IPv4 addresses.
 
+Use the same sample log to check the threshold boundaries.
+
+| Threshold | Expected flagged addresses |
+|---|---:|
+| Default (10) | 0 |
+| 8 | 0 |
+| 7 | 1 |
+| 5 | 1 |
+| 3 | 2 |
+| 1 | 4 |
+
 Additional manual testing includes:
 
+- Invalid thresholds and options with extra arguments.
 - Missing and empty log files.
 - Unreadable log files.
 - Invalid command-line arguments.
@@ -279,7 +288,7 @@ See [Security checks](.github/workflows/security.yml).
 - The parser requires a supported SSH log format.
 - Only failed password authentication attempts are counted.
 - The entire supplied log file is analyzed.
-- Configurable detection thresholds are not yet implemented.
+- Counts cover the whole file, regardless of the time between attempts.
 - Real-time monitoring is not supported.
 
 ## Security Considerations

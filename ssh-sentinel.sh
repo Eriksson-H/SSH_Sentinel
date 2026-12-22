@@ -10,7 +10,8 @@ set -o pipefail
 
 # Script information
 SCRIPT_NAME="SSH Sentinel"
-VERSION="0.1.0"
+VERSION="0.2.0"
+DEFAULT_THRESHOLD=10
 
 # Display help information
 show_help() {
@@ -20,15 +21,18 @@ show_help() {
     echo "Only IPv4 addresses are currently supported."
     echo ""
     echo "Usage:"
-    echo "  ./ssh-sentinel.sh <logfile>"
+    echo "  ./ssh-sentinel.sh <logfile> [threshold]"
     echo "  ./ssh-sentinel.sh --help"
     echo "  ./ssh-sentinel.sh --version"
-	echo "  ./ssh-sentinel.sh --examples"
+    echo "  ./ssh-sentinel.sh --examples"
+    echo ""
+    echo "Flag IPv4 addresses with at least this many failures in the whole file."
+    echo "Threshold: 1 to 999999999, no leading zeros (default: $DEFAULT_THRESHOLD)."
     echo ""
     echo "Options:"
     echo "  --help       Display help information"
     echo "  --version    Display script version"
-	echo "  --examples   Display usage examples"
+    echo "  --examples   Display usage examples"
     echo ""
     echo "Example:"
     echo "  ./ssh-sentinel.sh tests/test-auth.log"
@@ -38,6 +42,7 @@ show_help() {
 # Display usage examples without running them
 show_examples() {
     echo "Usage examples:"
+    echo "  ./ssh-sentinel.sh tests/test-auth.log 5"
     echo "  ./ssh-sentinel.sh tests/test-auth.log"
     echo "  ./ssh-sentinel.sh --help"
     echo "  ./ssh-sentinel.sh --version"
@@ -86,9 +91,57 @@ validate_logfile() {
     fi
 }
 
+# Accept up to nine decimal digits and reject zero and leading zeros.
+validate_threshold() {
+    if [[ ! "$1" =~ ^[1-9][0-9]{0,8}$ ]]; then
+        echo "Error: Threshold must be 1 to 999999999 without leading zeros." >&2
+        exit 2
+    fi
+}
+
+# Each line from uniq -c contains a count and one IPv4 address.
+show_report() {
+    local results="$1"
+    local threshold="$2"
+    local attempts ip status
+    local total=0 unique=0 flagged=0
+
+    echo "$SCRIPT_NAME v$VERSION"
+    echo "Failed SSH password attempts by IPv4 address"
+    if [[ -z "$results" ]]; then
+        echo "No matching failed SSH password attempts found."
+    else
+        printf '%-10s %-16s %s\n' "Attempts" "IPv4 address" "Status"
+        while read -r attempts ip; do
+            total=$((total + attempts))
+            unique=$((unique + 1))
+
+            if (( attempts >= threshold )); then
+                status="[WARNING]"
+                flagged=$((flagged + 1))
+            else
+                status="Below threshold"
+            fi
+            printf '%-10s %-16s %s\n' "$attempts" "$ip" "$status"
+        done <<< "$results"
+    fi
+
+    echo ""
+    echo "Analysis summary"
+    echo "Failed attempts: $total"
+    echo "Unique IPv4 addresses: $unique"
+    echo "Threshold: $threshold"
+    echo "Flagged IPv4 addresses: $flagged"
+
+    if (( flagged > 0 )); then
+        echo "[WARNING] Possible SSH brute-force activity. Review the flagged addresses."
+    fi
+}
+
 # Analyze failed SSH login attempts
 analyze_logfile() {
     local logfile="$1"
+    local threshold="$2"
     local results
 
     # Extract and count valid source IPv4 addresses
@@ -122,14 +175,7 @@ analyze_logfile() {
         exit 1
     fi
 
-    # Check if any matching attempts were found
-    if [[ -z "$results" ]]; then
-        echo "No matching failed SSH password attempts found."
-    else
-        echo "Failed SSH login attempts by IPv4 address:"
-        echo ""
-        printf '%s\n' "$results"
-    fi
+    show_report "$results" "$threshold"
 }
 
 # Main
@@ -139,8 +185,8 @@ check_dependencies
 check_os
 
 # Check number of arguments
-if [[ $# -ne 1 ]]; then
-    echo "Error: Expected exactly one argument." >&2
+if [[ $# -eq 0 || $# -gt 2 || ( $1 == -* && $# -ne 1 ) ]]; then
+    echo "Error: Use one option or a log file with an optional threshold." >&2
     echo "Use --help for usage information." >&2
     exit 2
 fi
@@ -155,7 +201,7 @@ case "$1" in
         echo "$SCRIPT_NAME v$VERSION"
         exit 0
         ;;
-	--examples)
+    --examples)
         show_examples
         exit 0
         ;;
@@ -166,6 +212,9 @@ case "$1" in
         ;;
     *)
         validate_logfile "$1"
-        analyze_logfile "$1"
+        # Use the default only if the second argument is absent.
+        threshold="${2-$DEFAULT_THRESHOLD}"
+        validate_threshold "$threshold"
+        analyze_logfile "$1" "$threshold"
         ;;
 esac
